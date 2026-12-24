@@ -111,6 +111,7 @@ background:radial-gradient(circle at 78% 130%,var(--cl) 0 24%,transparent 25%),r
 .tools button{padding:6px 14px;font-size:15px}
 
 /* 歌詞編輯 */
+.simple .full{display:none!important}
 .box{background:#fff;color:var(--ink);border-radius:6px;padding:18px;margin-top:20px;box-shadow:8px 8px 0 var(--b1)}
 .box button:not(.main){background:var(--b2);color:#fff}
 .box h2{font-size:22px;margin-bottom:8px}
@@ -158,7 +159,7 @@ background:radial-gradient(circle at 78% 130%,var(--cl) 0 24%,transparent 25%),r
   <div id="right">
   <p id="fileWarn" class="box" hidden><b>YouTube 不能在直接點開的檔案裡播放。</b>請把這個檔案放上 GitHub Pages，或在資料夾裡執行 <code>python3 -m http.server</code> 後打開 <code>http://localhost:8000</code>。練習曲現在就能唱。</p>
   <div id="list"></div>
-  <div class="row" style="margin-top:18px"><button id="addSong">加入其他歌曲</button><button id="openSet">設定</button></div>
+  <div class="row" style="margin-top:18px"><button id="openSet">設定</button></div>
   <section id="settings" class="box" hidden></section>
   <footer>粉絲自製的學習工具，與 YOASOBI 及其經紀公司無關。音樂由 YouTube 官方播放器播放。歌詞要自己貼上，只存在這個瀏覽器裡。自動對時間只會把歌名送到 LRCLIB 查詢。</footer>  </div>
 </main>
@@ -339,19 +340,20 @@ const timed=id=>(lyrics[id]||[]).some(l=>l.t!=null&&sp(l.r).length);
 function home(){
   flood(sel);$('fileWarn').hidden=location.protocol!=='file:';
   $('list').innerHTML=songs().map(s=>{const ok=s.demo||timed(s.id);
-    return`<section class="song" data-id="${esc(s.id)}" style="${palCss(s.id)}"><button class="go" data-a="go"><span lang="ja">${esc(s.title)}</span><small class="${ok?'ok':''}">${s.demo?'先試這首':ok?'可以唱了':lyrics[s.id]?'還沒對時間':'先貼歌詞'}</small></button>${s.demo?'':`<button data-a="edit">歌詞</button>`}${s.custom?'<button data-a="del">移除</button>':''}</section>`}).join('')}
+    return`<section class="song" data-id="${esc(s.id)}" style="${palCss(s.id)}"><button class="go" data-a="go"><span lang="ja">${esc(s.title)}</span><small class="${ok?'ok':''}">${s.demo?'先試這首':ok?'可以唱了':'還沒有歌詞'}</small></button></section>`}).join('')}
 $('list').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;sel=b.closest('.song').dataset.id;const s=getSong(sel);
-  if(a==='go')s.demo||timed(sel)?start(s):lyrics[sel]?syncView(sel):editor(sel);
-  if(a==='edit')editor(sel);
-  if(a==='del'){if(b.dataset.sure){custom=custom.filter(c=>c.id!==sel);delete lyrics[sel];store.set('custom',custom);store.set('lyrics',lyrics);home()}else{b.dataset.sure=1;b.textContent='確定移除？'}}};
+  if(a==='go'){if(s.demo||(timed(sel)&&lyrics[sel].every(l=>l.t!=null)))start(s);else editor(sel,true)}};
 for(const ev of['pointerover','focusin'])$('list').addEventListener(ev,e=>{const s=e.target.closest('.song');if(s)flood(s.dataset.id)});
-$('addSong').onclick=()=>{const id='c'+Date.now();custom.push({id,title:'新歌曲',vid:'',color:['#ffc2a1','#9fe0b0','#a9c9ff','#f7b6e6'][custom.length%4]});store.set('custom',custom);sel=id;editor(id)};
 $('openSet').onclick=()=>{const p=$('settings');p.hidden=!p.hidden;if(!p.hidden)drawSet()};
 function drawSet(){
   $('settings').innerHTML=`<h2>設定</h2><div style="display:grid;gap:14px">
-  <label>星星快慢：<output id="ofV">${cfg.offset}</output> 毫秒<input id="of" type="range" min="-300" max="300" step="10" value="${cfg.offset}"></label><p>星星比歌聲早到，就往右調；晚到就往左調。</p>
+  <label>星星快慢：<output id="ofV">${cfg.offset}</output> 毫秒<input id="of" type="range" min="-1000" max="1000" step="50" value="${cfg.offset}"></label><p>星星比歌聲早到，就往右調；晚到就往左調。</p>
   <label>空耳寫法<select id="ear"><option value="0">中文字＋注音</option><option value="1">全部用注音</option></select></label>
+  <label>管理歌曲<select id="mg">${songs().filter(x=>!x.demo).map(x=>`<option value="${esc(x.id)}">${esc(x.title)}</option>`).join('')}</select></label><div class="row"><button id="mgE">換歌詞或影片</button><button id="mgD">清除這首歌詞</button><button id="addSong">加入其他歌曲</button></div>
   <div class="row"><button id="exp">備份我的歌詞</button><button id="imp">還原備份</button><input id="impF" type="file" accept=".json" hidden><span id="setMsg" role="status"></span></div></div>`;
+  $('addSong').onclick=()=>{const id='c'+Date.now();custom.push({id,title:'新歌曲',vid:'',color:['#ffc2a1','#9fe0b0','#a9c9ff','#f7b6e6'][custom.length%4]});store.set('custom',custom);sel=id;editor(id)};
+  $('mgE').onclick=()=>editor($('mg').value);
+  $('mgD').onclick=e=>{const b=e.currentTarget,id=$('mg').value;if(b.dataset.sure!==id){b.dataset.sure=id;b.textContent='再按一次就清除';return}delete lyrics[id];store.set('lyrics',lyrics);if(id[0]==='c'&&custom.some(c=>c.id===id)){custom=custom.filter(c=>c.id!==id);store.set('custom',custom)}home();drawSet();$('setMsg').textContent='已清除。'};
   $('ear').value=cfg.ear;$('ear').onchange=e=>{cfg.ear=e.target.value;saveCfg()};
   $('of').oninput=e=>{cfg.offset=+e.target.value;$('ofV').textContent=cfg.offset;saveCfg()};
   $('exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({custom,lyrics,vids})],{type:'application/json'}));a.download='sorami-backup.json';a.click()};
@@ -377,12 +379,8 @@ async function start(song){
 }
 function tools(){
   const t=(id,l,on)=>`<button data-t="${id}" class="${on?'on':''}" aria-pressed="${!!on}">${l}</button>`;
-  $('tools').innerHTML=`<button data-t="pause">${G.paused?'繼續':'暫停'}</button><button data-t="again">重唱這句</button>`+t('loop','單句循環',G.loop)+[.75,1].map(r=>t('r'+r,r+' 倍速',G.rate===r)).join('')+t('showEar','空耳',cfg.showEar)+(G.song.demo?'':t('early','歌詞早一點')+t('late','歌詞晚一點'))}
-function nudge(d){ // 整首歌詞平移並記住
-  if(G.song.demo)return;const ls=lyrics[G.song.id];ls.forEach(l=>{if(l.t!=null)l.t=Math.max(0,+(l.t+d).toFixed(2));if(l.ts)l.ts=l.ts.map(t=>Math.max(0,t+d))});store.set('lyrics',lyrics);
-  G.chart.forEach(l=>{l.show+=d;l.w.forEach(w=>w.t+=d)});G.shift=+((G.shift||0)+d).toFixed(2);$('pTitle').textContent=G.song.title+(G.shift?`（${G.shift>0?'晚':'早'} ${Math.abs(G.shift).toFixed(1)} 秒）`:'')}
+  $('tools').innerHTML=`<button data-t="pause">${G.paused?'繼續':'暫停'}</button><button data-t="again">重唱這句</button>`+t('loop','單句循環',G.loop)+[.75,1].map(r=>t('r'+r,r+' 倍速',G.rate===r)).join('')+t('showEar','空耳',cfg.showEar)}
 function act(a){if(!G)return;
-  if(a==='early')nudge(-.1);if(a==='late')nudge(.1);
   if(a==='pause'){G.paused=!G.paused;G.paused?media.pause():media.play()}
   if(a==='again'||a==='loop'){const i=Math.max(0,G.cur);if(a==='loop')G.loop=G.loop?null:{i};if(a==='again'||G.loop)rewind(i);G.paused=false}
   if(a[0]==='r'&&+a.slice(1)){G.rate=+a.slice(1);cfg.rate=G.rate;saveCfg();media.setRate(G.rate)}
@@ -488,14 +486,14 @@ function parse(txt){
 const ytid=u=>(u.trim().match(/(?:v=|youtu\.be\/|embed\/|shorts\/|live\/)([\w-]{11})/)||u.trim().match(/^([\w-]{11})$/)||[])[1];
 const mmss=t=>t==null?'':Math.floor(t/60)+':'+(t%60).toFixed(2).padStart(5,'0');
 function unmm(s){s=s.trim();if(!s)return null;const m=s.match(/^(?:(\d+):)?(\d+(?:\.\d+)?)$/);return m?(+m[1]||0)*60+ +m[2]:undefined}
-function editor(id){
-  const song=getSong(id);let ls=structuredClone(lyrics[id]||[]);flood(song.id);show('editor');
+function editor(id,simple=false){
+  const song=getSong(id);let ls=structuredClone(lyrics[id]||[]);flood(song.id);show('editor');$('editor').classList.toggle('simple',simple&&!song.custom);
   $('editor').innerHTML=`<div class="row" style="justify-content:space-between"><h1 lang="ja">${esc(song.title)}</h1><button id="eBack">回歌單</button></div>
-  <section class="box"><h2>影片</h2><div style="display:grid;gap:10px">${song.custom?`<label>歌名<input id="eT" value="${esc(song.title)}"></label>`:''}
+  <section class="box full"><h2>影片</h2><div style="display:grid;gap:10px">${song.custom?`<label>歌名<input id="eT" value="${esc(song.title)}"></label>`:''}
   <label>YouTube 網址<input id="eV" value="${song.vid?'https://youtu.be/'+esc(song.vid):''}" placeholder="https://youtu.be/…"></label><p id="eVm" role="status"></p></div></section>
-  <section class="box"><h2>貼上歌詞</h2><div class="row" style="margin:4px 0 12px"><button class="main" id="eC" style="min-height:60px;font-size:19px">貼上我複製的歌詞，直接開唱</button><button id="eF">選 LRC 檔案</button><input id="eFi" type="file" accept=".lrc,.txt" hidden></div><p>也可以自己貼在下面。一行一句。有時間標記的 LRC 會直接對好時間；純文字會自動查每句的時間。想加翻譯，在句尾寫「|中文」。</p>
-  <textarea id="eI" rows="7" style="margin:10px 0" placeholder="[00:12.50]日文歌詞|中文翻譯"></textarea><div class="row"><button id="eGo">標上假名和空耳</button><span id="eM" role="status"></span></div></section>
-  <section class="box" id="eL" ${ls.length?'':'hidden'}><h2>檢查歌詞</h2><p>空格是分段，星星每段跳一下。日文、讀音、空耳的段數要一樣。自動標音偶爾會錯，尤其是歌手特別唱成別的讀音時，直接改就好。黃色代表需要補讀音。</p><div id="eR" style="margin-top:12px"></div>
+  <section class="box"><h2>這首還沒有歌詞</h2><p>先在別的網頁複製日文歌詞，再按下面的按鈕。假名、空耳和時間都會自動完成，每首只要做一次。</p><div class="row" style="margin:14px 0 12px"><button class="main" id="eC" style="min-height:60px;font-size:19px">貼上我複製的歌詞，直接開唱</button><button id="eF" class="full">選 LRC 檔案</button><input id="eFi" type="file" accept=".lrc,.txt" hidden></div><p class="full">也可以自己貼在下面。一行一句。有時間標記的 LRC 會直接對好時間；純文字會自動查每句的時間。想加翻譯，在句尾寫「|中文」。</p>
+  <textarea class="full" id="eI" rows="7" style="margin:10px 0" placeholder="[00:12.50]日文歌詞|中文翻譯"></textarea><div class="row"><button id="eGo" class="full">標上假名和空耳</button><span id="eM" role="status"></span></div></section>
+  <section class="box full" id="eL" ${ls.length?'':'hidden'}><h2>檢查歌詞</h2><p>空格是分段，星星每段跳一下。日文、讀音、空耳的段數要一樣。自動標音偶爾會錯，尤其是歌手特別唱成別的讀音時，直接改就好。黃色代表需要補讀音。</p><div id="eR" style="margin-top:12px"></div>
   <div class="row"><button class="main" id="eS">儲存並對時間</button><button id="eA">自動對時間</button><button id="eT2">自己對時間</button><button id="eP">儲存</button><span id="eSm" role="status"></span></div></section>`;
   const rows=()=>{$('eS').textContent=ls.every(l=>l.t!=null)?'儲存並開始唱':'儲存並對時間';$('eL').hidden=!ls.length;$('eR').innerHTML=ls.map((l,i)=>`<div class="ed" data-i="${i}"><label class="t">時間<input data-f="t" value="${mmss(l.t)}" placeholder="未對時"></label><label>日文<input data-f="s" lang="ja" value="${esc(l.s)}"></label><label>讀音<input data-f="r" lang="ja" class="${hasKanji(l.r)?'bad':''}" value="${esc(l.r)}"></label><button class="x" data-x aria-label="刪除這句">刪</button><label>空耳<input data-f="k" value="${esc(l.k||sp(l.p||l.r).map(x=>sound(x,+cfg.ear)).join(' '))}"></label><label>中文<input data-f="zh" value="${esc(l.zh)}"></label></div>`).join('')};
   rows();
@@ -509,13 +507,14 @@ function editor(id){
     if(view!=='editor'||!$('eA'))return null;$('eA').disabled=false;if(r)rows();
     say(r?`對好 ${r.n} 句${r.guess?`，其中 ${r.guess} 句是推估的`:''}。`:net?'找不到這首歌的時間資料，請自己對時間。':'連不上時間資料庫，等一下再試，或自己對時間。');return r};
   $('eA').onclick=auto;
+  if(simple&&ls.length){$('eC').hidden=true;$('eM').textContent='正在對時間';auto().then(()=>{if(view==='editor')$('eS').onclick()})}
   // 一鍵：放進歌詞 → 標音 → 儲存 → 有時間就開唱，沒有就去對時間
   const quick=async txt=>{if(!/[ぁ-ヶ]/.test(txt)){$('eM').textContent='剪貼簿或檔案裡沒有日文歌詞，先複製歌詞再按一次。';return}
     $('eI').value=txt;$('eC').disabled=true;await $('eGo').onclick();if(view!=='editor'||!$('eC'))return;$('eC').disabled=false;
-    if(!ls.length||ls.some(l=>hasKanji(l.r))){if(ls.length)$('eM').textContent='有幾句的讀音要補，黃色的格子填好後按下面的儲存。';return}
+    if(!ls.length||ls.some(l=>hasKanji(l.r))){$('editor').classList.remove('simple');if(ls.length)$('eM').textContent='有幾句的讀音要補，黃色的格子填好後按下面的儲存。';return}
     if(ls.some(l=>l.t==null)){await auto();if(view!=='editor')return}
     $('eS').onclick()};
-  $('eC').onclick=async()=>{let t;try{t=await navigator.clipboard.readText()}catch{$('eM').textContent='瀏覽器沒有允許讀取剪貼簿，請直接貼在下面的框裡。';$('eI').focus();return}quick(t)};
+  $('eC').onclick=async()=>{let t;try{t=await navigator.clipboard.readText()}catch{$('editor').classList.remove('simple');$('eM').textContent='瀏覽器沒有允許讀取剪貼簿，請直接貼在下面的框裡。';$('eI').focus();return}quick(t)};
   $('eF').onclick=()=>$('eFi').click();$('eFi').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)quick(await f.text())};
   $('eGo').onclick=async()=>{const p=parse($('eI').value);if(!p.length){$('eM').textContent='先貼上歌詞。';return}
     let t=null;$('eGo').disabled=true;
