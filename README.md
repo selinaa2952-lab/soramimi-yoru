@@ -9,3 +9,5 @@
 - 第一首「れんしゅう」是原創練習曲，不用貼歌詞就能唱。
 
 粉絲自製的學習工具，與 YOASOBI 及其經紀公司無關。
+
+假名標音使用 [kuromoji.js](https://github.com/takuyaa/kuromoji.js)（Apache License 2.0）與 IPADIC 字典，授權文件在 `kuromoji/`。

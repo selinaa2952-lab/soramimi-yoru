@@ -432,12 +432,25 @@ function finish(){
 
 /* ───────── 歌詞匯入：LRC／純文字 → 分詞、假名、空耳 ───────── */
 let tk=null;
-function tokenizer(){return tk??=new Promise((ok,no)=>{
-  const base='https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/',fail=()=>{tk=null;no(new Error('字典下載失敗'))};
-  // kuromoji 會把 https:// 併成 https:/，在這裡修正
-  const open=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u,...r){return open.call(this,m,String(u).replace(/^https:\/(?!\/)/,'https://'),...r)};
-  const s=document.createElement('script');s.src=base+'build/kuromoji.js';s.onerror=fail;
-  s.onload=()=>kuromoji.builder({dicPath:base+'dict/'}).build((e,t)=>e?fail():ok(t));document.head.append(s)})}
+// 字典檔與大小（位元組）。下載一次後存進瀏覽器快取，之後不用再等
+const DICT={'base.dat.gz': 3956825, 'cc.dat.gz': 1692067, 'check.dat.gz': 3111633, 'tid.dat.gz': 1605820, 'tid_map.dat.gz': 1485576, 'tid_pos.dat.gz': 5916009, 'unk.dat.gz': 10512, 'unk_char.dat.gz': 306, 'unk_compat.dat.gz': 338, 'unk_invoke.dat.gz': 1140, 'unk_map.dat.gz': 1190, 'unk_pos.dat.gz': 10540};
+async function dictFile(name,onBytes){
+  const url=new URL('kuromoji/'+name,location.href).href,c=await self.caches?.open('sorami-dict-1').catch(()=>null);
+  const hit=await c?.match(url);if(hit){const b=await hit.blob();onBytes(b.size);return b}
+  for(let n=0;;n++){const ab=new AbortController();let got=0,tm;const alive=()=>{clearTimeout(tm);tm=setTimeout(()=>ab.abort(),20000)};
+    try{alive();const r=await fetch(url,{signal:ab.signal});if(!r.ok)throw new Error(r.status);const rd=r.body.getReader(),parts=[];
+      for(;;){const{done,value}=await rd.read();if(done)break;alive();parts.push(value);got+=value.length;onBytes(value.length)}
+      clearTimeout(tm);const b=new Blob(parts);c?.put(url,new Response(b)).catch(()=>{});return b}
+    catch(e){clearTimeout(tm);onBytes(-got);if(n>=2)throw e}}}
+function tokenizer(onPct=()=>{}){return tk??=(async()=>{
+  const total=Object.values(DICT).reduce((a,b)=>a+b),map={};let got=0;
+  const js=new Promise((ok,no)=>{if(window.kuromoji)return ok();const s=document.createElement('script');s.src='kuromoji/kuromoji.js';s.onload=ok;s.onerror=()=>no(new Error('字典下載失敗'));document.head.append(s)});
+  await Promise.all([js,...Object.keys(DICT).map(async f=>{map[f]=URL.createObjectURL(await dictFile(f,n=>{got+=n;onPct(Math.min(100,Math.max(0,Math.round(got/total*100))))}))})]);
+  const open=XMLHttpRequest.prototype.open;
+  XMLHttpRequest.prototype.open=function(m,u,...r){return open.call(this,m,map[String(u).split('/').pop()]||u,...r)};
+  try{return await new Promise((ok,no)=>kuromoji.builder({dicPath:'kuromoji/'}).build((e,t)=>e?no(e):ok(t)))}
+  finally{XMLHttpRequest.prototype.open=open;Object.values(map).forEach(URL.revokeObjectURL)}
+})().catch(e=>{tk=null;throw e})}
 const hasKanji=s=>/[一-龯々〆]/.test(s),hasKana=s=>/[ぁ-ヶ]/.test(s);
 function segment(text,t){
   if(!t){const g=sp(text);return{s:g.join(' '),r:g.map(hira).join(' '),p:''}}
@@ -485,7 +498,8 @@ function editor(id){
   $('eR').onclick=e=>{if(e.target.dataset.x!=null){ls.splice(+e.target.closest('.ed').dataset.i,1);rows()}};
   $('eGo').onclick=async()=>{const p=parse($('eI').value);if(!p.length){$('eM').textContent='先貼上歌詞。';return}
     let t=null;$('eGo').disabled=true;
-    if(p.some(x=>hasKana(x.ja)||hasKanji(x.ja))){$('eM').textContent='第一次要下載日文字典，約 17 MB。';try{t=await tokenizer()}catch{}}
+    if(p.some(x=>hasKana(x.ja)||hasKanji(x.ja))){$('eM').textContent='準備日文字典';try{t=await tokenizer(p=>{if($('eM'))$('eM').textContent=p<100?`下載日文字典 ${p}%，只有第一次要等`:'正在標音'})}catch{}
+    if(view!=='editor'||!$('eGo'))return;}
     ls=p.map(x=>{if(x.words){const g=x.words.s.map(w=>segment(w.replace(/\s/g,''),t)),j=k=>g.map(o=>o[k].replace(/ /g,'')).join(' ');return{t:x.t,ts:x.words.ts,s:j('s'),r:j('r'),p:t?j('p'):'',k:'',zh:x.zh}}return{t:x.t,...segment(x.ja,t),k:'',zh:x.zh}}).filter(l=>l.r);
     $('eGo').disabled=false;$('eM').textContent=t?`完成 ${ls.length} 句。`:`字典沒下載成功，漢字的讀音要自己填。共 ${ls.length} 句。`;rows()};
   const save=()=>{const v=$('eV').value,vid=ytid(v);if(!vid){$('eVm').textContent='請貼上完整的 YouTube 影片網址。';$('eV').focus();return false}
