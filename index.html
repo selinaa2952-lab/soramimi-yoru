@@ -272,7 +272,7 @@ function show(v){view=v;for(const id of['home','play','result','editor','sync'])
 
 /* ───────── 播放來源：YouTube 與教學關合成器共用同一介面 ───────── */
 let yt=null,ytReady=null,media=null;
-const parkYT=()=>{const w=$('ytWrap');if(w.parentNode!==$('park'))moveYT($('park'))};
+const parkYT=()=>moveYT($('park'));
 // 搬動 iframe 會讓它重新載入，所以只移動外框的位置，不改 DOM 父層
 let ytSlot=null;
 function moveYT(slot){ytSlot=slot===$('park')?null:slot;placeYT()}
@@ -489,8 +489,8 @@ function editor(id){
   $('editor').innerHTML=`<div class="row" style="justify-content:space-between"><h1 lang="ja">${esc(song.title)}</h1><button id="eBack">回歌單</button></div>
   <section class="box"><h2>影片</h2><div style="display:grid;gap:10px">${song.custom?`<label>歌名<input id="eT" value="${esc(song.title)}"></label>`:''}
   <label>YouTube 網址<input id="eV" value="${song.vid?'https://youtu.be/'+esc(song.vid):''}" placeholder="https://youtu.be/…"></label><p id="eVm" role="status"></p></div></section>
-  <section class="box"><h2>貼上歌詞</h2><p>一行一句。有時間標記的 LRC 會直接對好時間；純文字的話，下一步邊聽邊按就行。想加翻譯，在句尾寫「|中文」。</p>
-  <textarea id="eI" rows="7" style="margin:10px 0" placeholder="[00:12.50]日文歌詞|中文翻譯"></textarea><div class="row"><button class="main" id="eGo">標上假名和空耳</button><span id="eM" role="status"></span></div></section>
+  <section class="box"><h2>貼上歌詞</h2><div class="row" style="margin:4px 0 12px"><button class="main" id="eC" style="min-height:60px;font-size:19px">貼上我複製的歌詞，直接開唱</button><button id="eF">選 LRC 檔案</button><input id="eFi" type="file" accept=".lrc,.txt" hidden></div><p>也可以自己貼在下面。一行一句。有時間標記的 LRC 會直接對好時間；純文字的話，下一步邊聽邊按就行。想加翻譯，在句尾寫「|中文」。</p>
+  <textarea id="eI" rows="7" style="margin:10px 0" placeholder="[00:12.50]日文歌詞|中文翻譯"></textarea><div class="row"><button id="eGo">標上假名和空耳</button><span id="eM" role="status"></span></div></section>
   <section class="box" id="eL" ${ls.length?'':'hidden'}><h2>檢查歌詞</h2><p>空格是分段，星星每段跳一下。日文、讀音、空耳的段數要一樣。自動標音偶爾會錯，尤其是歌手特別唱成別的讀音時，直接改就好。黃色代表需要補讀音。</p><div id="eR" style="margin-top:12px"></div>
   <div class="row"><button class="main" id="eS">儲存並對時間</button><button id="eT2">重新對時間</button><button id="eP">儲存</button><span id="eSm" role="status"></span></div></section>`;
   const rows=()=>{$('eS').textContent=ls.every(l=>l.t!=null)?'儲存並開始唱':'儲存並對時間';$('eT2').hidden=!ls.length||ls.some(l=>l.t==null);$('eL').hidden=!ls.length;$('eR').innerHTML=ls.map((l,i)=>`<div class="ed" data-i="${i}"><label class="t">時間<input data-f="t" value="${mmss(l.t)}" placeholder="未對時"></label><label>日文<input data-f="s" lang="ja" value="${esc(l.s)}"></label><label>讀音<input data-f="r" lang="ja" class="${hasKanji(l.r)?'bad':''}" value="${esc(l.r)}"></label><button class="x" data-x aria-label="刪除這句">刪</button><label>空耳<input data-f="k" value="${esc(l.k||sp(l.p||l.r).map(x=>sound(x,+cfg.ear)).join(' '))}"></label><label>中文<input data-f="zh" value="${esc(l.zh)}"></label></div>`).join('')};
@@ -500,6 +500,13 @@ function editor(id){
     else if(f==='r'){l.r=v;l.p='';l.k='';if(l.ts?.length!==sp(v).length)delete l.ts;rows();return}
     else l[f]=v;e.target.classList.remove('bad')};
   $('eR').onclick=e=>{if(e.target.dataset.x!=null){ls.splice(+e.target.closest('.ed').dataset.i,1);rows()}};
+  // 一鍵：放進歌詞 → 標音 → 儲存 → 有時間就開唱，沒有就去對時間
+  const quick=async txt=>{if(!/[ぁ-ヶ]/.test(txt)){$('eM').textContent='剪貼簿或檔案裡沒有日文歌詞，先複製歌詞再按一次。';return}
+    $('eI').value=txt;$('eC').disabled=true;await $('eGo').onclick();if(view!=='editor'||!$('eC'))return;$('eC').disabled=false;
+    if(!ls.length||ls.some(l=>hasKanji(l.r))){if(ls.length)$('eM').textContent='有幾句的讀音要補，黃色的格子填好後按下面的儲存。';return}
+    $('eS').onclick()};
+  $('eC').onclick=async()=>{let t;try{t=await navigator.clipboard.readText()}catch{$('eM').textContent='瀏覽器沒有允許讀取剪貼簿，請直接貼在下面的框裡。';$('eI').focus();return}quick(t)};
+  $('eF').onclick=()=>$('eFi').click();$('eFi').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)quick(await f.text())};
   $('eGo').onclick=async()=>{const p=parse($('eI').value);if(!p.length){$('eM').textContent='先貼上歌詞。';return}
     let t=null;$('eGo').disabled=true;
     if(p.some(x=>hasKana(x.ja)||hasKanji(x.ja))){$('eM').textContent='準備日文字典';try{t=await tokenizer(p=>{if($('eM'))$('eM').textContent=p<100?`下載日文字典 ${p}%，只有第一次要等`:'正在標音'})}catch{}
