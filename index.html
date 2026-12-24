@@ -160,7 +160,7 @@ background:radial-gradient(circle at 78% 130%,var(--cl) 0 24%,transparent 25%),r
   <div id="list"></div>
   <div class="row" style="margin-top:18px"><button id="addSong">加入其他歌曲</button><button id="openSet">設定</button></div>
   <section id="settings" class="box" hidden></section>
-  <footer>粉絲自製的學習工具，與 YOASOBI 及其經紀公司無關。音樂由 YouTube 官方播放器播放。歌詞要自己貼上，只存在這個瀏覽器裡。</footer>  </div>
+  <footer>粉絲自製的學習工具，與 YOASOBI 及其經紀公司無關。音樂由 YouTube 官方播放器播放。歌詞要自己貼上，只存在這個瀏覽器裡。自動對時間只會把歌名送到 LRCLIB 查詢。</footer>  </div>
 </main>
 
 <main id="play" hidden>
@@ -489,21 +489,27 @@ function editor(id){
   $('editor').innerHTML=`<div class="row" style="justify-content:space-between"><h1 lang="ja">${esc(song.title)}</h1><button id="eBack">回歌單</button></div>
   <section class="box"><h2>影片</h2><div style="display:grid;gap:10px">${song.custom?`<label>歌名<input id="eT" value="${esc(song.title)}"></label>`:''}
   <label>YouTube 網址<input id="eV" value="${song.vid?'https://youtu.be/'+esc(song.vid):''}" placeholder="https://youtu.be/…"></label><p id="eVm" role="status"></p></div></section>
-  <section class="box"><h2>貼上歌詞</h2><div class="row" style="margin:4px 0 12px"><button class="main" id="eC" style="min-height:60px;font-size:19px">貼上我複製的歌詞，直接開唱</button><button id="eF">選 LRC 檔案</button><input id="eFi" type="file" accept=".lrc,.txt" hidden></div><p>也可以自己貼在下面。一行一句。有時間標記的 LRC 會直接對好時間；純文字的話，下一步邊聽邊按就行。想加翻譯，在句尾寫「|中文」。</p>
+  <section class="box"><h2>貼上歌詞</h2><div class="row" style="margin:4px 0 12px"><button class="main" id="eC" style="min-height:60px;font-size:19px">貼上我複製的歌詞，直接開唱</button><button id="eF">選 LRC 檔案</button><input id="eFi" type="file" accept=".lrc,.txt" hidden></div><p>也可以自己貼在下面。一行一句。有時間標記的 LRC 會直接對好時間；純文字會自動查每句的時間。想加翻譯，在句尾寫「|中文」。</p>
   <textarea id="eI" rows="7" style="margin:10px 0" placeholder="[00:12.50]日文歌詞|中文翻譯"></textarea><div class="row"><button id="eGo">標上假名和空耳</button><span id="eM" role="status"></span></div></section>
   <section class="box" id="eL" ${ls.length?'':'hidden'}><h2>檢查歌詞</h2><p>空格是分段，星星每段跳一下。日文、讀音、空耳的段數要一樣。自動標音偶爾會錯，尤其是歌手特別唱成別的讀音時，直接改就好。黃色代表需要補讀音。</p><div id="eR" style="margin-top:12px"></div>
-  <div class="row"><button class="main" id="eS">儲存並對時間</button><button id="eT2">重新對時間</button><button id="eP">儲存</button><span id="eSm" role="status"></span></div></section>`;
-  const rows=()=>{$('eS').textContent=ls.every(l=>l.t!=null)?'儲存並開始唱':'儲存並對時間';$('eT2').hidden=!ls.length||ls.some(l=>l.t==null);$('eL').hidden=!ls.length;$('eR').innerHTML=ls.map((l,i)=>`<div class="ed" data-i="${i}"><label class="t">時間<input data-f="t" value="${mmss(l.t)}" placeholder="未對時"></label><label>日文<input data-f="s" lang="ja" value="${esc(l.s)}"></label><label>讀音<input data-f="r" lang="ja" class="${hasKanji(l.r)?'bad':''}" value="${esc(l.r)}"></label><button class="x" data-x aria-label="刪除這句">刪</button><label>空耳<input data-f="k" value="${esc(l.k||sp(l.p||l.r).map(x=>sound(x,+cfg.ear)).join(' '))}"></label><label>中文<input data-f="zh" value="${esc(l.zh)}"></label></div>`).join('')};
+  <div class="row"><button class="main" id="eS">儲存並對時間</button><button id="eA">自動對時間</button><button id="eT2">自己對時間</button><button id="eP">儲存</button><span id="eSm" role="status"></span></div></section>`;
+  const rows=()=>{$('eS').textContent=ls.every(l=>l.t!=null)?'儲存並開始唱':'儲存並對時間';$('eL').hidden=!ls.length;$('eR').innerHTML=ls.map((l,i)=>`<div class="ed" data-i="${i}"><label class="t">時間<input data-f="t" value="${mmss(l.t)}" placeholder="未對時"></label><label>日文<input data-f="s" lang="ja" value="${esc(l.s)}"></label><label>讀音<input data-f="r" lang="ja" class="${hasKanji(l.r)?'bad':''}" value="${esc(l.r)}"></label><button class="x" data-x aria-label="刪除這句">刪</button><label>空耳<input data-f="k" value="${esc(l.k||sp(l.p||l.r).map(x=>sound(x,+cfg.ear)).join(' '))}"></label><label>中文<input data-f="zh" value="${esc(l.zh)}"></label></div>`).join('')};
   rows();
   $('eR').onchange=e=>{const f=e.target.dataset.f,l=ls[+e.target.closest('.ed').dataset.i],v=e.target.value.trim();
     if(f==='t'){const t=unmm(v);if(t===undefined){e.target.classList.add('bad');return}l.t=t;delete l.ts}
     else if(f==='r'){l.r=v;l.p='';l.k='';if(l.ts?.length!==sp(v).length)delete l.ts;rows();return}
     else l[f]=v;e.target.classList.remove('bad')};
   $('eR').onclick=e=>{if(e.target.dataset.x!=null){ls.splice(+e.target.closest('.ed').dataset.i,1);rows()}};
+  const auto=async()=>{$('eA').disabled=true;const say=x=>{if($('eSm'))$('eSm').textContent=$('eM').textContent=x};say('正在查每句的時間');let r=null,net=true;
+    try{r=await autoTime(getSong(id),ls)}catch{net=false}
+    if(view!=='editor'||!$('eA'))return null;$('eA').disabled=false;if(r)rows();
+    say(r?`對好 ${r.n} 句${r.guess?`，其中 ${r.guess} 句是推估的`:''}。`:net?'找不到這首歌的時間資料，請自己對時間。':'連不上時間資料庫，等一下再試，或自己對時間。');return r};
+  $('eA').onclick=auto;
   // 一鍵：放進歌詞 → 標音 → 儲存 → 有時間就開唱，沒有就去對時間
   const quick=async txt=>{if(!/[ぁ-ヶ]/.test(txt)){$('eM').textContent='剪貼簿或檔案裡沒有日文歌詞，先複製歌詞再按一次。';return}
     $('eI').value=txt;$('eC').disabled=true;await $('eGo').onclick();if(view!=='editor'||!$('eC'))return;$('eC').disabled=false;
     if(!ls.length||ls.some(l=>hasKanji(l.r))){if(ls.length)$('eM').textContent='有幾句的讀音要補，黃色的格子填好後按下面的儲存。';return}
+    if(ls.some(l=>l.t==null)){await auto();if(view!=='editor')return}
     $('eS').onclick()};
   $('eC').onclick=async()=>{let t;try{t=await navigator.clipboard.readText()}catch{$('eM').textContent='瀏覽器沒有允許讀取剪貼簿，請直接貼在下面的框裡。';$('eI').focus();return}quick(t)};
   $('eF').onclick=()=>$('eFi').click();$('eFi').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)quick(await f.text())};
@@ -520,6 +526,31 @@ function editor(id){
     $('eVm').textContent=ok?'已儲存。':'瀏覽器不允許儲存，關掉分頁後會消失。';if($('eSm'))$('eSm').textContent=$('eVm').textContent;return true};
   $('eV').onchange=save;if(song.custom)$('eT').onchange=()=>$('eV').value&&save();
   $('eP').onclick=save;$('eS').onclick=()=>save()&&(ls.length&&ls.every(l=>l.t!=null)?start(getSong(id)):syncView(id));$('eT2').onclick=()=>save()&&syncView(id);$('eBack').onclick=()=>{if($('eV').value&&!save())return;show('home');home()}}
+
+/* ───────── 自動對時間 ─────────
+   向 LRCLIB 查同一首歌，只取每句開唱的秒數來對使用者自己貼的歌詞；查到的文字用完即丟，不顯示也不儲存。 */
+const norm=s=>hira(s.normalize('NFKC')).toLowerCase().replace(/[^0-9a-zぁ-ゖー一-龯々]/g,'');
+function alignTimes(mine,ref){ // mine: 每句文字；ref: [{t,x}]。回傳每句 {t,exact}
+  const A=mine.map(norm),a=A.join(''),b=ref.map(r=>r.x).join(''),n=a.length,m=b.length;if(!n||!m)return null;
+  const own=[];ref.forEach((r,i)=>{const nx=ref[i+1]?.t??r.t+5,sp=Math.min(nx-r.t,r.x.length*.32);for(let k=0;k<r.x.length;k++)own.push([r.t+sp*k/r.x.length,k])});
+  const W=m+1,D=new Uint16Array((n+1)*W); // 最長共同子序列
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)D[i*W+j]=a[i]===b[j]?D[(i+1)*W+j+1]+1:Math.max(D[(i+1)*W+j],D[i*W+j+1]);
+  const hit=new Int32Array(n).fill(-1);let i=0,j=0,c=0;while(i<n&&j<m){if(a[i]===b[j]&&D[i*W+j]===D[(i+1)*W+j+1]+1){hit[i++]=j++;c++}else if(D[(i+1)*W+j]>=D[i*W+j+1])i++;else j++}
+  let p=0;const out=A.map(x=>{let r=null;for(let k=0;k<Math.min(x.length,5);k++){const h=hit[p+k];if(h>=0){const o=own[h];r={t:Math.max(0,o[0]-k*.15),exact:o[1]===k};if(r.exact)r.t=own[h-k][0];break}}p+=x.length;return r});
+  return{ratio:c/n,out}}
+async function autoTime(song,ls){
+  const ab=new AbortController(),tm=setTimeout(()=>ab.abort(),15000);let list;
+  try{const q=RAW.some(r=>r[0]===song.id)?'artist_name=YOASOBI&track_name=':'q=';const r=await fetch('https://lrclib.net/api/search?'+q+encodeURIComponent(song.title),{signal:ab.signal});if(!r.ok)throw 0;list=await r.json()}finally{clearTimeout(tm)}
+  const near=RAW.some(r=>r[0]===song.id)?list.filter(x=>Math.abs(x.duration-song.dur)<=2):list,text=ls.map(l=>l.s);
+  let c=near.filter(x=>x.syncedLyrics).map(x=>alignTimes(text,parse(x.syncedLyrics).filter(y=>y.t!=null).map(y=>({t:y.t,x:norm(y.ja)})).filter(y=>y.x))).filter(x=>x&&x.ratio>.5);
+  const top=Math.max(0,...c.map(x=>x.ratio));c=c.filter(x=>x.ratio>top-.1);if(!c.length)return null;
+  // 多份資料互相核對：優先採用句首完全對上的，取中位數
+  const med=v=>{v.sort((a,b)=>a-b);return v[v.length>>1]};let sure=0;
+  const T=ls.map((_,i)=>{const o=c.map(x=>x.out[i]).filter(Boolean),e=o.filter(x=>x.exact);if(!o.length)return null;if(e.length)sure++;return med((e.length?e:o).map(x=>x.t))});
+  for(let i=0,last=-1;i<T.length;i++){if(T[i]!=null&&T[i]<=last)T[i]=null;else if(T[i]!=null)last=T[i]}
+  let guess=0;T.forEach((t,i)=>{if(t!=null)return;guess++;let a=i-1,b=i+1;while(b<T.length&&T[b]==null)b++;const A=a>=0?T[a]:0,B=b<T.length?T[b]:A+4*(b-a);T[i]=A+(B-A)/(b-a)});
+  ls.forEach((l,i)=>{l.t=+T[i].toFixed(2);delete l.ts});
+  return{sure,guess,n:ls.length,src:c.length,ratio:top}}
 
 /* ───────── 對時間 ───────── */
 let S=null;
