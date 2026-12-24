@@ -217,14 +217,18 @@ const K={};
 for(const [c,b,r] of [['き','ㄎ','k'],['ぎ','ㄍ','g'],['に','ㄋ','n'],['ひ','ㄏ','h'],['び','ㄅ','b'],['ぴ','ㄆ','p'],['み','ㄇ','m'],['り','ㄌ','r']])
  for(const [y,z,h,v] of [['ゃ','呀','ㄧㄚ','ya'],['ゅ','優','ㄧㄨ','yu'],['ょ','喲','ㄧㄡ','yo']]) K[c+y]=[b+z,b+h,r+v];
 const SPECIAL={'ひゅ':'咻','りゅ':'溜','にゅ':'妞','みょ':'謬','りょ':'六'};for(const k in SPECIAL)K[k][0]=SPECIAL[k];
+// 「ん」和前一個音合成一個字，念起來比「○嗯」順
+const NN={};`あん安 いん音 うん溫 えん恩 おん翁 かん刊 くん坤 けん肯 こん空 さん三 しん新 すん孫 せん森 そん鬆 たん攤 ちん親 つん村 とん通 なん南 にん您 ねん嫩 のん濃 はん憨 ふん昏 へん很 ほん轟 まん滿 みん民 めん悶 もん夢 やん央 ゆん暈 よん擁 らん蘭 りん林 るん輪 ろん龍 わん彎 がん甘 ぐん滾 げん跟 ごん公 ざん簪 じん金 ずん尊 ぜん怎 ぞん宗 だん單 どん東 ばん班 びん賓 べん奔 ぼん蹦 ぱん潘 ぴん拼 ぺん噴 ぽん碰 しゃん香 しゅん熏 しょん兄 ちゃん槍 ちゅん群 ちょん窮 じゃん江 じゅん軍 じょん窘 ふぁん翻 てんㄊㄣ でんㄉㄣ れんㄌㄣ きんㄎㄧㄣ ぎんㄍㄧㄣ ひんㄏㄧㄣ`.split(' ').forEach(x=>{const i=x.indexOf('ん');NN[x.slice(0,i)]=x.slice(i+1)});
 const hira=s=>s.replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96)).replace(/ゔ/g,'ぶ');
 const moras=s=>hira(s).match(/[ぁ-ゖ][ゃゅょぁぃぅぇぉ]|[ぁ-ゖー]|[A-Za-z']+|\S/g)||[];
 const nMora=s=>Math.max(1,moras(s).reduce((a,m)=>a+(/^[A-Za-z']+$/.test(m)?Math.max(1,(m.match(/[aeiouy]+/gi)||[]).length):1),0));
 function sound(s,kind){ // kind: 0 空耳 1 注音 2 羅馬音
-  const ms=moras(s);let out=[],pv='';
+  const ms=moras(s);let out=[],pv='',skip=false;
   ms.forEach((m,i)=>{
+    if(skip){skip=false;return}
     if(m==='っ'){if(kind===2){const n=K[ms[i+1]];if(n)out.push(n[2][0]==='c'?'t':n[2][0])}else out.push('˙');return}
     if(m==='ー'||(m==='う'&&(pv==='o'||pv==='u'))||(m==='い'&&pv==='e')){out.push(kind===2?(m==='ー'?pv:K[m][2]):'～');pv='';return}
+    if(kind===0&&ms[i+1]==='ん'&&NN[m]){out.push(NN[m]);skip=true;pv='';return}
     const e=K[m];if(!e){out.push(m);pv='';return}
     out.push(e[kind]);pv=e[2].slice(-1);
   });
